@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Classic Tennis Game</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            background-color: #000;
+            color: white;
+            font-family: Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        
+        canvas {
+            border: 2px solid white;
+            background-color: #006600;
+        }
+        
+        .score {
+            font-size: 24px;
+            margin: 20px 0;
+        }
+        
+        .controls {
+            margin-top: 20px;
+            text-align: center;
+        }
+        
+        .controls p {
+            margin: 5px 0;
+        }
+    </style>
+</head>
+<body>
+    <h1>Classic Tennis Game</h1>
+    <div class="score">
+        <span>Player 1: <span id="player1Score">0</span></span>
+        <span style="margin: 0 50px;">|</span>
+        <span>Player 2: <span id="player2Score">0</span></span>
+    </div>
+    
+    <canvas id="gameCanvas" width="800" height="400"></canvas>
+    
+    <div class="controls">
+        <p><strong>Controls:</strong></p>
+        <p>Player 1: W (上) / S (下)</p>
+        <p>Player 2: ↑ (上) / ↓ (下)</p>
+        <p>Press SPACE to start/restart</p>
+    </div>
+
+    <script>
+        class TennisGame {
+            constructor() {
+                this.canvas = document.getElementById('gameCanvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.width = this.canvas.width;
+                this.height = this.canvas.height;
+                
+                this.ball = {
+                    x: this.width / 2,
+                    y: this.height / 2,
+                    radius: 10,
+                    speedX: 5,
+                    speedY: 3
+                };
+                
+                this.paddle1 = {
+                    x: 10,
+                    y: this.height / 2 - 50,
+                    width: 10,
+                    height: 100,
+                    speed: 8
+                };
+                
+                this.paddle2 = {
+                    x: this.width - 20,
+                    y: this.height / 2 - 50,
+                    width: 10,
+                    height: 100,
+                    speed: 8
+                };
+                
+                this.player1Score = 0;
+                this.player2Score = 0;
+                this.gameRunning = false;
+                
+                this.keys = {};
+                
+                this.setupEventListeners();
+                this.gameLoop();
+            }
+            
+            setupEventListeners() {
+                document.addEventListener('keydown', (e) => {
+                    this.keys[e.key.toLowerCase()] = true;
+                    
+                    if (e.key === ' ') {
+                        e.preventDefault();
+                        if (!this.gameRunning) {
+                            this.startGame();
+                        }
+                    }
+                });
+                
+                document.addEventListener('keyup', (e) => {
+                    this.keys[e.key.toLowerCase()] = false;
+                });
+            }
+            
+            startGame() {
+                this.gameRunning = true;
+                this.ball.x = this.width / 2;
+                this.ball.y = this.height / 2;
+                this.ball.speedX = Math.random() > 0.5 ? 5 : -5;
+                this.ball.speedY = (Math.random() - 0.5) * 6;
+            }
+            
+            update() {
+                if (!this.gameRunning) return;
+                
+                if (this.keys['w'] && this.paddle1.y > 0) {
+                    this.paddle1.y -= this.paddle1.speed;
+                }
+                if (this.keys['s'] && this.paddle1.y < this.height - this.paddle1.height) {
+                    this.paddle1.y += this.paddle1.speed;
+                }
+                
+                if (this.keys['arrowup'] && this.paddle2.y > 0) {
+                    this.paddle2.y -= this.paddle2.speed;
+                }
+                if (this.keys['arrowdown'] && this.paddle2.y < this.height - this.paddle2.height) {
+                    this.paddle2.y += this.paddle2.speed;
+                }
+                
+                this.ball.x += this.ball.speedX;
+                this.ball.y += this.ball.speedY;
+                
+                if (this.ball.y <= this.ball.radius || this.ball.y >= this.height - this.ball.radius) {
+                    this.ball.speedY = -this.ball.speedY;
+                }
+                
+                if (this.ball.x <= this.paddle1.x + this.paddle1.width + this.ball.radius &&
+                    this.ball.y >= this.paddle1.y &&
+                    this.ball.y <= this.paddle1.y + this.paddle1.height &&
+                    this.ball.speedX < 0) {
+                    this.ball.speedX = -this.ball.speedX;
+                    let relativeIntersectY = (this.paddle1.y + this.paddle1.height / 2) - this.ball.y;
+                    let normalizedRelativeIntersection = relativeIntersectY / (this.paddle1.height / 2);
+                    this.ball.speedY = -normalizedRelativeIntersection * 5;
+                }
+                
+                if (this.ball.x >= this.paddle2.x - this.ball.radius &&
+                    this.ball.y >= this.paddle2.y &&
+                    this.ball.y <= this.paddle2.y + this.paddle2.height &&
+                    this.ball.speedX > 0) {
+                    this.ball.speedX = -this.ball.speedX;
+                    let relativeIntersectY = (this.paddle2.y + this.paddle2.height / 2) - this.ball.y;
+                    let normalizedRelativeIntersection = relativeIntersectY / (this.paddle2.height / 2);
+                    this.ball.speedY = -normalizedRelativeIntersection * 5;
+                }
+                
+                if (this.ball.x < 0) {
+                    this.player2Score++;
+                    this.updateScore();
+                    this.resetBall();
+                }
+                
+                if (this.ball.x > this.width) {
+                    this.player1Score++;
+                    this.updateScore();
+                    this.resetBall();
+                }
+            }
+            
+            resetBall() {
+                this.gameRunning = false;
+                this.ball.x = this.width / 2;
+                this.ball.y = this.height / 2;
+                this.ball.speedX = 0;
+                this.ball.speedY = 0;
+            }
+            
+            updateScore() {
+                document.getElementById('player1Score').textContent = this.player1Score;
+                document.getElementById('player2Score').textContent = this.player2Score;
+            }
+            
+            draw() {
+                this.ctx.fillStyle = '#006600';
+                this.ctx.fillRect(0, 0, this.width, this.height);
+                
+                this.ctx.strokeStyle = 'white';
+                this.ctx.lineWidth = 2;
+                this.ctx.setLineDash([10, 10]);
+                this.ctx.beginPath();
+                this.ctx.moveTo(this.width / 2, 0);
+                this.ctx.lineTo(this.width / 2, this.height);
+                this.ctx.stroke();
+                this.ctx.setLineDash([]);
+                
+                this.ctx.fillStyle = 'white';
+                this.ctx.fillRect(this.paddle1.x, this.paddle1.y, this.paddle1.width, this.paddle1.height);
+                this.ctx.fillRect(this.paddle2.x, this.paddle2.y, this.paddle2.width, this.paddle2.height);
+                
+                this.ctx.beginPath();
+                this.ctx.arc(this.ball.x, this.ball.y, this.ball.radius, 0, Math.PI * 2);
+                this.ctx.fill();
+                
+                if (!this.gameRunning) {
+                    this.ctx.fillStyle = 'white';
+                    this.ctx.font = '24px Arial';
+                    this.ctx.textAlign = 'center';
+                    this.ctx.fillText('Press SPACE to start', this.width / 2, this.height / 2 - 50);
+                }
+            }
+            
+            gameLoop() {
+                this.update();
+                this.draw();
+                requestAnimationFrame(() => this.gameLoop());
+            }
+        }
+        
+        window.addEventListener('load', () => {
+            new TennisGame();
+        });
+    </script>
+</body>
+</html>
